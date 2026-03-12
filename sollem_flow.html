@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sollem - Flujo Operacional CD</title>
+<!-- SheetJS desde cdnjs -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  /* ===== RESET Y BASE ===== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #F4F4F4;
+    color: #1A1A1A;
+    min-width: 1280px;
+    overflow-x: auto;
+  }
+
+  /* ===== TOP BAR ===== */
+  #top-bar {
+    background: #1A1A1A;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  #top-bar .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #top-bar .logo-dot {
+    width: 28px; height: 28px;
+    background: #F5C800;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 13px; color: #1A1A1A;
+  }
+  #top-bar h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  #top-bar .subtitle {
+    font-size: 12px;
+    color: #888888;
+    margin-left: 4px;
+  }
+  #upload-btn {
+    background: #F5C800;
+    color: #1A1A1A;
+    border: none;
+    padding: 8px 18px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s;
+  }
+  #upload-btn:hover { background: #e6b800; }
+  #upload-btn svg { width: 15px; height: 15px; }
+  #file-input { display: none; }
+  #file-status {
+    font-size: 11px;
+    color: #888888;
+    margin-left: 10px;
+  }
+
+  /* ===== CONTROLS BAR ===== */
+  #controls-bar {
+    background: #FFFFFF;
+    border-bottom: 1px solid #E0E0E0;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 12px 28px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 56px;
+    z-index: 90;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .control-group label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .control-group select {
+    border: 1.5px solid #E0E0E0;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: #1A1A1A;
+    background: #F4F4F4;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s;
+    min-width: 130px;
+  }
+  .control-group select:focus { border-color: #F5C800; }
+
+  /* ===== SANKEY SECTION ===== */
+  #sankey-section {
+    margin: 18px 28px 28px 28px;
+    background: #FFFFFF;
+    border-radius: 10px;
+    padding: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    position: relative;
+    overflow: hidden;
+  }
+  #sankey-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  #sankey-header h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1A1A1A;
+  }
+  .lane-labels {
+    display: flex;
+    gap: 0;
+    font-size: 11px;
+    color: #888888;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+  }
+  #sankey-svg {
+    width: 100%;
+    overflow: visible;
+  }
+
+  /* ===== SIDE PANEL ===== */
+  #side-panel {
+    position: fixed;
+    top: 0;
+    right: -400px;
+    width: 380px;
+    height: 100vh;
+    background: #FFFFFF;
+    box-shadow: -4px 0 24px rgba(0,0,0,0.13);
+    z-index: 200;
+    transition: right 0.25s cubic-bezier(0.4,0,0.2,1);
+    overflow-y: auto;
+    padding: 0;
+  }
+  #side-panel.open { right: 0; }
+  #panel-header {
+    background: #1A1A1A;
+    color: #FFFFFF;
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #panel-header h3 { font-size: 15px; font-weight: 700; }
+  #panel-header .close-btn {
+    background: none;
+    border: none;
+    color: #FFFFFF;
+    cursor: pointer;
+    font-size: 20px;
+    line-height: 1;
+    padding: 0 4px;
+    opacity: 0.7;
+    transition: opacity 0.15s;
+  }
+  #panel-header .close-btn:hover { opacity: 1; }
+  #panel-body { padding: 22px; }
+  .panel-stat {
+    margin-bottom: 18px;
+  }
+  .panel-stat .stat-label {
+    font-size: 11px;
+    color: #888888;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .panel-stat .stat-value {
+    font-size: 26px;
+    font-weight: 800;
+    color: #1A1A1A;
+    line-height: 1;
+  }
+  .panel-stat .stat-unit {
+    font-size: 13px;
+    color: #888888;
+    margin-left: 4px;
+    font-weight: 400;
+  }
+  .panel-divider {
+    border: none;
+    border-top: 1px solid #F0F0F0;
+    margin: 16px 0;
+  }
+  .panel-section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #888888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+  .breakdown-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid #F4F4F4;
+  }
+  .breakdown-row:last-child { border-bottom: none; }
+  .breakdown-label {
+    font-size: 13px;
+    color: #1A1A1A;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .breakdown-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .breakdown-values {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .breakdown-val {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1A1A1A;
+    text-align: right;
+    min-width: 60px;
+  }
+  .breakdown-pct {
+    font-size: 11px;
+    color: #888888;
+    min-width: 40px;
+    text-align: right;
+  }
+  .bar-track {
+    background: #F0F0F0;
+    border-radius: 3px;
+    height: 5px;
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: #F5C800;
+    transition: width 0.3s;
+  }
+
+  /* ===== OVERLAY ===== */
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.15);
+    z-index: 150;
+  }
+  #overlay.active { display: block; }
+
+  /* ===== TOOLTIP ===== */
+  #sankey-tooltip {
+    position: fixed;
+    background: #1A1A1A;
+    color: #FFFFFF;
+    padding: 8px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    pointer-events: none;
+    z-index: 300;
+    display: none;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  /* ===== SANKEY SVG STYLES ===== */
+  .sankey-node { cursor: pointer; }
+  .sankey-node rect {
+    transition: filter 0.15s;
+  }
+  .sankey-node:hover rect {
+    filter: brightness(1.1);
+  }
+  .sankey-link {
+    transition: opacity 0.15s;
+    cursor: pointer;
+  }
+  .sankey-link:hover path {
+    opacity: 0.85 !important;
+  }
+  .node-label {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    fill: #1A1A1A;
+    pointer-events: none;
+  }
+  .node-value {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 11px;
+    fill: #888888;
+    pointer-events: none;
+  }
+  .pct-badge rect {
+    fill: #FFFFFF;
+    stroke: #E0E0E0;
+    stroke-width: 1;
+  }
+  .pct-badge text {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    fill: #1A1A1A;
+  }
+  .lane-label-text {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    fill: #888888;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* ===== LOADING ===== */
+  #loading-bar {
+    height: 3px;
+    background: #F5C800;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0%;
+    z-index: 999;
+    transition: width 0.3s;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading-bar"></div>
+
+<!-- TOP BAR -->
+<div id="top-bar">
+  <div class="brand">
+    <div class="logo-dot">S</div>
+    <h1>Sollem</h1>
+    <span class="subtitle">— Flujo Operacional CD</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <button id="upload-btn" onclick="document.getElementById('file-input').click()">
+      <svg viewBox="0 0 16 16" fill="currentColor">
+        <path d="M8 1a.5.5 0 0 1 .5.5v7.793l2.646-2.647a.5.5 0 0 1 .708.708l-3.5 3.5a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L7.5 9.293V1.5A.5.5 0 0 1 8 1z"/>
+        <path d="M2 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2a.5.5 0 0 0-1 0v2H3v-2a.5.5 0 0 0-1 0v2z"/>
+      </svg>
+      Cargar Excel
+    </button>
+    <input type="file" id="file-input" accept=".xlsx,.xls" onchange="handleFileUpload(event)">
+    <span id="file-status"></span>
+  </div>
+</div>
+
+<!-- CONTROLS BAR -->
+<div id="controls-bar">
+  <div class="control-group">
+    <label>Año</label>
+    <select id="sel-year" onchange="updateAll()">
+      <option value="2025">2025</option>
+      <option value="2030">2030</option>
+      <option value="2035">2035</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label>Escenario</label>
+    <select id="sel-scenario" onchange="updateAll()">
+      <option value="Promedio">Promedio</option>
+      <option value="P90">P90</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label>Unidad</label>
+    <select id="sel-unit" onchange="updateAll()">
+      <option value="ton">Toneladas/día</option>
+      <option value="pal">Pallets/día</option>
+    </select>
+  </div>
+  <div style="margin-left:auto; font-size:12px; color:#888888; font-style:italic;">
+    Haz clic en cualquier nodo para ver detalle
+  </div>
+</div>
+
+<!-- SANKEY SECTION -->
+<div id="sankey-section">
+  <div id="sankey-header">
+    <h2>Diagrama de Flujo Operacional</h2>
+    <div class="lane-labels" id="lane-labels-top"></div>
+  </div>
+  <svg id="sankey-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+
+<!-- SIDE PANEL -->
+<div id="overlay" onclick="closePanel()"></div>
+<div id="side-panel">
+  <div id="panel-header">
+    <h3 id="panel-title">Detalle del Nodo</h3>
+    <button class="close-btn" onclick="closePanel()">×</button>
+  </div>
+  <div id="panel-body"></div>
+</div>
+
+<!-- TOOLTIP -->
+<div id="sankey-tooltip"></div>
+
+<script>
+/* =============================================================
+   SOLLEM FLUJO OPERACIONAL CD — JavaScript Principal
+   Diego: los valores por defecto están marcados con // DATO
+   ============================================================= */
+
+// ---------------------------------------------------------------
+// DATOS POR DEFECTO (PLACEHOLDER)
+// Diego: aquí puedes modificar los valores de referencia cuando
+// no se ha cargado ningún archivo Excel.
+// ---------------------------------------------------------------
+const DEFAULT_DATA = {
+  Promedio: {
+    ton: {
+      // DATO: Total ingreso en Toneladas/día para 2025 Promedio
+      totalIngress: 450,
+      pctNacional: 51.5,      // DATO: % Nacional
+      pctImportado: 48.5,     // DATO: % Importado
+      pctMP: 38.6,            // DATO: % Materia Prima
+      pctPT: 61.4,            // DATO: % Producto Terminado
+      pctComburentes: 5,      // DATO: % Suspel Comburentes
+      pctCorrosivos: 15,      // DATO: % Suspel Corrosivos
+      pctMiscelaneos: 30,     // DATO: % Suspel Misceláneos
+      pctNoSuspel: 50,        // DATO: % No Suspel
+      // DATO: % por formato de envase
+      pctFormato: {
+        Bidon: 5, Botella: 3, Caja: 8, Fardos: 4, Granel: 10,
+        IBC: 5, Maxi: 5, Pallet: 5, Saco: 35, Tambor: 20
+      },
+      pctEnvasado: 66.2,          // DATO: % del total que va a Envasado (F)
+      pctMezclaEnvasado: 9,       // DATO: % del total que va a Mezcla y Envasado (D)
+      pctPaletizadoDirecto: 24.8, // DATO: % del total que va a Paletizado Directo
+      pctSacoEnPT: 70.9,          // DATO: % Saco dentro de PT (para calcular G1)
+      // Salidas (misma estructura que ingresos)
+      totalSalidas: 450,
+      pctSalMP: 38.6, pctSalPT: 61.4,
+      pctSalComburentes: 5, pctSalCorrosivos: 15,
+      pctSalMiscelaneos: 30, pctSalNoSuspel: 50,
+      pctSalFormato: {
+        Bidon: 5, Botella: 3, Caja: 8, Fardos: 4, Granel: 10,
+        IBC: 5, Maxi: 5, Pallet: 5, Saco: 35, Tambor: 20
+      }
+    },
+    pal: {
+      // DATO: Total ingreso en Pallets/día para 2025 Promedio
+      totalIngress: 180,
+      pctNacional: 51.5,
+      pctImportado: 48.5,
+      pctMP: 38.6,
+      pctPT: 61.4,
+      pctComburentes: 5,
+      pctCorrosivos: 15,
+      pctMiscelaneos: 30,
+      pctNoSuspel: 50,
+      pctFormato: {
+        Bidon: 5, Botella: 3, Caja: 8, Fardos: 4, Granel: 10,
+        IBC: 5, Maxi: 5, Pallet: 5, Saco: 35, Tambor: 20
+      },
+      pctEnvasado: 66.2,
+      pctMezclaEnvasado: 9,
+      pctPaletizadoDirecto: 24.8,
+      pctSacoEnPT: 70.9,
+      totalSalidas: 180,
+      pctSalMP: 38.6, pctSalPT: 61.4,
+      pctSalComburentes: 5, pctSalCorrosivos: 15,
+      pctSalMiscelaneos: 30, pctSalNoSuspel: 50,
+      pctSalFormato: {
+        Bidon: 5, Botella: 3, Caja: 8, Fardos: 4, Granel: 10,
+        IBC: 5, Maxi: 5, Pallet: 5, Saco: 35, Tambor: 20
+      }
+    }
+  },
+  P90: {
+    ton: {
+      // DATO: Total ingreso en Toneladas/día para 2025 P90
+      totalIngress: 560,
+      pctNacional: 51.5,
+      pctImportado: 48.5,
+      pctMP: 40,
+      pctPT: 60,
+      pctComburentes: 6,
+      pctCorrosivos: 16,
+      pctMiscelaneos: 28,
+      pctNoSuspel: 50,
+      pctFormato: {
+        Bidon: 5, Botella: 3, Caja: 8, Fardos: 4, Granel: 10,
+        IBC: 5, Maxi: 5, Pallet: 5, Saco: 35, Tambor: 20
+      },
+      pctEnvasado: 66.2,
+      pctMezclaEnvasado: 9,
+      pctPaletizadoDirecto: 24.8,
+      pctSacoEnPT: 70.9,
+      totalSalidas: 560,
+      pctSalMP: 40, pctSalPT: 60,
+      pctSalComburentes: 6, pctSalCorrosivos: 16,
+      pctSalMiscelaneos: 28, pctSalNoSuspel: 50,
+      pctSalFormato: {
+        Bidon: 5, Botella: 3, Caja: 8, Fardos: 4, Granel: 10,
+        IBC: 5, Maxi: 5, Pallet: 5, Saco: 35, Tambor: 20
+      }
+    },
+    pal: {
+      // DATO: Total ingreso en Pallets/día para 2025 P90
+      totalIngress: 224,
+      pctNacional: 51.5,
+      pctImportado: 48.5,
+      pctMP: 40,
+      pctPT: 60,
+      pctComburentes: 6,
+      pctCorrosivos: 16,
+      pctMiscelaneos: 28,
+      pctNoSuspel: 50,
+      pctFormato: {
+        Bidon: 5, Botella: 3, Caja: 8, Fardos: 4, Granel: 10,
+        IBC: 5, Maxi: 5, Pallet: 5, Saco: 35, Tambor: 20
+      },
+      pctEnvasado: 66.2,
+      pctMezclaEnvasado: 9,
+      pctPaletizadoDirecto: 24.8,
+      pctSacoEnPT: 70.9,
+      totalSalidas: 224,
+      pctSalMP: 40, pctSalPT: 60,
+      pctSalComburentes: 6, pctSalCorrosivos: 16,
+      pctSalMiscelaneos: 28, pctSalNoSuspel: 50,
+      pctSalFormato: {
+        Bidon: 5, Botella: 3, Caja: 8, Fardos: 4, Granel: 10,
+        IBC: 5, Maxi: 5, Pallet: 5, Saco: 35, Tambor: 20
+      }
+    }
+  }
+};
+
+// DATO: Factores de proyección por año
+const PROJECTION_FACTORS = {
+  '2025': 1,
+  '2030': 1.9254, // DATO: factor multiplicador 2030
+  '2035': 3.7072  // DATO: factor multiplicador 2035
+};
+
+// Datos cargados desde Excel (null = usar DEFAULT_DATA)
+let excelData = null;
+
+// Estado actual de controles
+let state = {
+  year: '2025',
+  scenario: 'Promedio',
+  unit: 'ton'
+};
+
+// ---------------------------------------------------------------
+// COLORES DE NODOS
+// ---------------------------------------------------------------
+// DATO: colores de nodos — ajusta aquí si quieres cambiar la paleta
+// DATO: colores de nodos — ajusta aquí si quieres cambiar la paleta
+const NODE_COLORS = {
+  A:   '#F5C800', // Entrada Nacional — amarillo
+  B:   '#F5C800', // Entrada Importación — amarillo
+  CD:  '#B2DFCC', // CD Hub — verde claro (hub central)
+  F:   '#C8E6C9', // CD Envasado — verde claro
+  D:   '#C8E6C9', // CD Mezcla y Envasado — verde claro
+  G1:  '#DCEDC8', // Paletizado Directo — verde muy claro
+  G2:  '#DCEDC8', // Paletizado Envasado — verde muy claro
+  G3:  '#DCEDC8', // Paletizado Mezcla — verde muy claro
+  C:   '#A5D6A7', // CD Almacenamiento — verde medio claro
+  H:   '#FFCDD2'  // Salida Despacho — rojo claro
+};
+
+// Todos los nodos con texto oscuro para máximo contraste
+const NODE_TEXT_COLORS = {
+  A: '#1A1A1A', B: '#1A1A1A',
+  CD: '#1A3A2A',
+  F: '#1A3A2A', D: '#1A3A2A',
+  G1: '#1A3A2A', G2: '#1A3A2A', G3: '#1A3A2A',
+  C: '#1A3A2A', H: '#7B1A1A'
+};
+
+// ---------------------------------------------------------------
+// CARGA DE EXCEL
+// ---------------------------------------------------------------
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  showLoading();
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+
+      // Intentar leer las dos hojas de escenario
+      // Diego: ajusta los nombres de las hojas si difieren
+      const sheetPromedio = workbook.Sheets['Tabla Resumen'] || workbook.Sheets[workbook.SheetNames[0]];
+      const sheetP90 = workbook.Sheets['Tabla Resumen P90'] || workbook.Sheets[workbook.SheetNames[1]] || sheetPromedio;
+
+      excelData = {
+        Promedio: parseSheet(sheetPromedio),
+        P90: parseSheet(sheetP90)
+      };
+
+      document.getElementById('file-status').textContent = '✓ ' + file.name;
+      document.getElementById('file-status').style.color = '#2D6A4F';
+    } catch (err) {
+      console.error('Error leyendo Excel:', err);
+      document.getElementById('file-status').textContent = 'Error al leer el archivo — verifique el formato';
+      document.getElementById('file-status').style.color = '#E05C5C';
+      excelData = null;
+    }
+    hideLoading();
+    updateAll();
+  };
+  reader.readAsArrayBuffer(file);
+  event.target.value = '';
+}
+
+// Parsea una hoja Excel según la estructura definida en el brief
+function parseSheet(sheet) {
+  if (!sheet) return null;
+
+  // Helper: leer celda por dirección (ej. "C3")
+  function cell(addr) {
+    const c = sheet[addr];
+    return c ? (typeof c.v === 'number' ? c.v : parseFloat(c.v) || 0) : 0;
+  }
+
+  // Diego: aquí están las filas según el brief. Ajusta si la estructura del Excel cambia.
+  // Fila 3: Ingresos Tons/día (porcentajes)
+  // Fila 4: Ingresos Pallets/día (porcentajes)
+  // Fila 8: Cantidades Ingresos Tons/día
+  // Fila 9: Cantidades Ingresos Pallets/día
+  // Fila 13: Salidas Tons/día (porcentajes)
+  // Fila 14: Salidas Pallets/día (porcentajes)
+  // Fila 18: Cantidades Salidas Tons/día
+  // Fila 19: Cantidades Salidas Pallets/día
+  // Fila 25: Distribución CD % Tons/día
+  // Fila 26: Distribución CD % Pallets/día
+  // Fila 36: Factores proyección
+
+  function buildUnitData(rowPct, rowQty, rowDistPct) {
+    const total = cell('C' + rowQty);
+    if (!total) return null;
+    return {
+      totalIngress: total,
+      pctNacional: cell('K' + rowPct) * 100,
+      pctImportado: cell('J' + rowPct) * 100,
+      pctMP: cell('D' + rowPct) * 100,
+      pctPT: cell('E' + rowPct) * 100,
+      pctComburentes: cell('F' + rowPct) * 100,
+      pctCorrosivos: cell('G' + rowPct) * 100,
+      pctMiscelaneos: cell('H' + rowPct) * 100,
+      pctNoSuspel: cell('I' + rowPct) * 100,
+      pctFormato: {
+        Bidon:   cell('L' + rowPct) * 100,
+        Botella: cell('M' + rowPct) * 100,
+        Caja:    cell('N' + rowPct) * 100,
+        Fardos:  cell('O' + rowPct) * 100,
+        Granel:  cell('P' + rowPct) * 100,
+        IBC:     cell('Q' + rowPct) * 100,
+        Maxi:    cell('R' + rowPct) * 100,
+        Pallet:  cell('S' + rowPct) * 100,
+        Saco:    cell('T' + rowPct) * 100,
+        Tambor:  cell('U' + rowPct) * 100
+      },
+      pctEnvasado: cell('D' + rowDistPct) * 100,
+      pctMezclaEnvasado: cell('E' + rowDistPct) * 100,
+      pctPaletizadoDirecto: cell('F' + rowDistPct) * 100,
+      // pctSacoEnPT: derivado de formato
+      pctSacoEnPT: 70.9, // DATO: fallback si no está en Excel
+      // Salidas
+      totalSalidas: cell('C' + (rowQty + 10)),
+      pctSalMP: cell('D' + (rowPct + 10)) * 100,
+      pctSalPT: cell('E' + (rowPct + 10)) * 100,
+      pctSalComburentes: cell('F' + (rowPct + 10)) * 100,
+      pctSalCorrosivos: cell('G' + (rowPct + 10)) * 100,
+      pctSalMiscelaneos: cell('H' + (rowPct + 10)) * 100,
+      pctSalNoSuspel: cell('I' + (rowPct + 10)) * 100,
+      pctSalFormato: {
+        Bidon:   cell('L' + (rowPct + 10)) * 100,
+        Botella: cell('M' + (rowPct + 10)) * 100,
+        Caja:    cell('N' + (rowPct + 10)) * 100,
+        Fardos:  cell('O' + (rowPct + 10)) * 100,
+        Granel:  cell('P' + (rowPct + 10)) * 100,
+        IBC:     cell('Q' + (rowPct + 10)) * 100,
+        Maxi:    cell('R' + (rowPct + 10)) * 100,
+        Pallet:  cell('S' + (rowPct + 10)) * 100,
+        Saco:    cell('T' + (rowPct + 10)) * 100,
+        Tambor:  cell('U' + (rowPct + 10)) * 100
+      }
+    };
+  }
+
+  return {
+    ton: buildUnitData(3, 8, 25),
+    pal: buildUnitData(4, 9, 26)
+  };
+}
+
+// ---------------------------------------------------------------
+// CALCULAR VALORES DEL FLUJO
+// ---------------------------------------------------------------
+function getBaseData() {
+  const src = excelData ? excelData[state.scenario] : DEFAULT_DATA[state.scenario];
+  const unitData = (src && src[state.unit]) ? src[state.unit] : DEFAULT_DATA[state.scenario][state.unit];
+  return unitData;
+}
+
+function computeFlow() {
+  const d = getBaseData();
+  const factor = PROJECTION_FACTORS[state.year];
+  const unit = state.unit;
+  const unitLabel = unit === 'ton' ? 'ton/día' : 'pal/día';
+
+  // Total ingreso ajustado por factor de proyección
+  const total = d.totalIngress * factor;
+
+  // Flujos de entrada
+  const nacional   = total * d.pctNacional / 100;
+  const importado  = total * d.pctImportado / 100;
+
+  // Flujos CD
+  const envasado        = total * d.pctEnvasado / 100;
+  const mezclaEnvasado  = total * d.pctMezclaEnvasado / 100;
+  const paletizadoTotal = total * d.pctPaletizadoDirecto / 100;
+
+  // G1 = PaletizadoDirecto × %PT × %Saco
+  const g1 = paletizadoTotal * (d.pctPT / 100) * (d.pctSacoEnPT / 100);
+  const directo = paletizadoTotal - g1;
+
+  // G2 recibe lo de F, G3 recibe lo de D
+  const g2 = envasado;
+  const g3 = mezclaEnvasado;
+
+  // Almacenamiento C recibe todo
+  const almacenamiento = g1 + directo + g2 + g3;
+
+  // H: Despacho = todo lo de C
+  const despacho = almacenamiento;
+  const totalSalidas = d.totalSalidas * factor;
+
+  // Posiciones (para Pallets: días de inventario)
+  const posiciones = unit === 'pal' ? almacenamiento * 20 : null;
+
+  return {
+    total, nacional, importado,
+    envasado, mezclaEnvasado,
+    paletizadoTotal, g1, directo, g2, g3,
+    almacenamiento, despacho, totalSalidas,
+    posiciones, unit, unitLabel, factor,
+    d // datos fuente
+  };
+}
+
+// ---------------------------------------------------------------
+// ACTUALIZAR TODO
+// ---------------------------------------------------------------
+function updateAll() {
+  state.year     = document.getElementById('sel-year').value;
+  state.scenario = document.getElementById('sel-scenario').value;
+  state.unit     = document.getElementById('sel-unit').value;
+
+  const flow = computeFlow();
+  renderSankey(flow);
+}
+
+// ---------------------------------------------------------------
+// SANKEY SVG — CONSTRUCCIÓN NATIVA (rediseño ejecutivo)
+// Layout: Entrada → CD Hub → Proceso → Paletizado → Almacén → Salida
+// Líneas delgadas con flechas, sin bandas anchas superpuestas
+// ---------------------------------------------------------------
+function renderSankey(flow) {
+  const svg = document.getElementById('sankey-svg');
+  const W = Math.max(svg.parentElement.clientWidth - 48, 1232);
+  const H = 440;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('height', H);
+  svg.innerHTML = '';
+
+  const unitLabel = flow.unitLabel;
+  const fmt = v => v.toLocaleString('es-CL', { maximumFractionDigits: 1 });
+
+  // ---- DEFS: marcadores de flecha ----
+  const defs = svgEl('defs');
+  function makeArrow(id, color, size) {
+    size = size || 7;
+    const mk = svgEl('marker');
+    mk.setAttribute('id', id);
+    mk.setAttribute('markerWidth', size);
+    mk.setAttribute('markerHeight', size);
+    mk.setAttribute('refX', size - 1);
+    mk.setAttribute('refY', size / 2);
+    mk.setAttribute('orient', 'auto');
+    const poly = svgEl('polygon');
+    poly.setAttribute('points', `0 0, ${size} ${size/2}, 0 ${size}`);
+    poly.setAttribute('fill', color);
+    mk.appendChild(poly);
+    defs.appendChild(mk);
+  }
+  makeArrow('arr-yellow', '#C9A200');
+  makeArrow('arr-green',  '#2D6A4F');
+  makeArrow('arr-green2', '#3D8A6A');
+  makeArrow('arr-red',    '#A03030');
+  makeArrow('arr-dashed', '#6AAA88');
+  svg.appendChild(defs);
+
+  // ---- DIMENSIONES DE NODOS (fijas, no proporcionales al flujo) ----
+  const nW  = 118; // ancho nodo
+  const nH  = 68;  // alto nodo estándar
+  const nHS = 58;  // alto nodo pequeño (G1, G2, G3)
+  const nHC = 130; // alto nodo Almacenamiento (hub grande)
+
+  // ---- 6 COLUMNAS: distribuidas uniformemente ----
+  // Col 0: Entrada (A, B)
+  // Col 1: CD Hub
+  // Col 2: Proceso (F, D)
+  // Col 3: Paletizado (G2, G3, G1)
+  // Col 4: Almacenamiento (C)
+  // Col 5: Despacho (H)
+  const marginX = 36;
+  const usableW = W - marginX * 2 - nW * 6;
+  const colGap  = usableW / 5;
+
+  const colX = [0,1,2,3,4,5].map(i => marginX + i * (nW + colGap));
+
+  // ---- Y POSITIONS ----
+  // midY desplazado hacia arriba para reducir espacio entre etiquetas y nodos
+  const midY = Math.round(H * 0.455); // ~200 con H=440
+
+  // Col 0: A arriba, B abajo
+  const entGap = 44;
+  const entH   = nH * 2 + entGap;
+  const entY   = midY - entH / 2;
+
+  // Col 2: F (arriba), D (abajo) — 2 nodos proceso
+  const procGap = 34;
+  const procH   = nH * 2 + procGap;
+  const procY   = midY - procH / 2;
+
+  // Col 3: G2 (alineado con F), G3 (alineado con D), G1 (abajo de todo)
+  const palGap  = 24;
+  const g2Y     = procY + nH/2 - nHS/2;             // centrado con F
+  const g3Y     = procY + nH + procGap + nH/2 - nHS/2; // centrado con D
+  const g1Y     = Math.max(g3Y + nHS + palGap, midY + nHC/2 - nHS - 12); // debajo de G3
+
+  // Col 4: Almacenamiento centrado
+  const cY = midY - nHC / 2;
+
+  // Col 5: Despacho centrado
+  const hY = midY - nH / 2;
+
+  // ---- DEFINICIÓN DE NODOS ----
+  const nodes = {
+    A:  { x: colX[0], y: entY,                    w: nW, h: nH,  id: 'A',  label: 'Nacional',        val: flow.nacional },
+    B:  { x: colX[0], y: entY + nH + entGap,       w: nW, h: nH,  id: 'B',  label: 'Importación',     val: flow.importado },
+    CD: { x: colX[1], y: midY - nH/2,              w: nW, h: nH,  id: 'CD', label: 'CD',              val: flow.total },
+    F:  { x: colX[2], y: procY,                    w: nW, h: nH,  id: 'F',  label: 'Envasado (F)',    val: flow.envasado },
+    D:  { x: colX[2], y: procY + nH + procGap,     w: nW, h: nH,  id: 'D',  label: 'Mezcla+Env (D)',  val: flow.mezclaEnvasado },
+    G2: { x: colX[3], y: g2Y,                      w: nW, h: nHS, id: 'G2', label: 'Paletizado Envasado',  val: flow.g2 },
+    G3: { x: colX[3], y: g3Y,                      w: nW, h: nHS, id: 'G3', label: 'Paletizado Mezcla',    val: flow.g3 },
+    G1: { x: colX[3], y: g1Y,                      w: nW, h: nHS, id: 'G1', label: 'Paletizado Directo',   val: flow.g1 },
+    C:  { x: colX[4], y: cY,                       w: nW, h: nHC, id: 'C',  label: 'Almacenamiento', val: flow.almacenamiento },
+    H:  { x: colX[5], y: hY,                       w: nW, h: nH,  id: 'H',  label: 'Despacho',       val: flow.despacho }
+  };
+
+  // ---- FUNCIÓN PARA DIBUJAR CONEXIÓN DELGADA CON FLECHA ----
+  function drawConn(opts) {
+    // opts: { x1, y1, x2, y2, color, arrowId, strokeW, dashed, pct, pctOffset, tooltipText }
+    const g = svgEl('g');
+    g.setAttribute('class', 'sankey-link');
+
+    const sw = opts.strokeW || 2;
+    // Control points para curva suave
+    const cpX1 = opts.x1 + (opts.x2 - opts.x1) * 0.48;
+    const cpX2 = opts.x1 + (opts.x2 - opts.x1) * 0.52;
+
+    const pathData = `M ${opts.x1} ${opts.y1} C ${cpX1} ${opts.y1} ${cpX2} ${opts.y2} ${opts.x2} ${opts.y2}`;
+
+    const path = svgEl('path');
+    path.setAttribute('d', pathData);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', opts.color || '#888888');
+    path.setAttribute('stroke-width', sw);
+    path.setAttribute('opacity', opts.opacity || '0.85');
+    if (opts.dashed) path.setAttribute('stroke-dasharray', '6,4');
+    if (opts.arrowId) path.setAttribute('marker-end', `url(#${opts.arrowId})`);
+    g.appendChild(path);
+
+    // Badge de porcentaje en el punto medio de la curva (t=0.5)
+    if (opts.pct !== undefined && opts.pct !== null) {
+      const t = 0.5;
+      const bx = Math.pow(1-t,3)*opts.x1 + 3*Math.pow(1-t,2)*t*cpX1
+               + 3*(1-t)*t*t*cpX2 + Math.pow(t,3)*opts.x2;
+      const by = Math.pow(1-t,3)*opts.y1 + 3*Math.pow(1-t,2)*t*opts.y1
+               + 3*(1-t)*t*t*opts.y2 + Math.pow(t,3)*opts.y2;
+      const offset = opts.pctOffset !== undefined ? opts.pctOffset : -13;
+      drawPctBadge(svg, bx, by + offset, opts.pct + '%');
+    }
+
+    if (opts.tooltipText) {
+      g.addEventListener('mouseenter', e => showTooltip(e, opts.tooltipText));
+      g.addEventListener('mousemove', moveTooltip);
+      g.addEventListener('mouseleave', hideTooltip);
+    }
+    svg.appendChild(g);
+  }
+
+  // Helpers: puntos de conexión en bordes de nodo
+  function rMid(n, pctY)  { return { x: n.x + n.w, y: n.y + n.h * (pctY !== undefined ? pctY : 0.5) }; }
+  function lMid(n, pctY)  { return { x: n.x,        y: n.y + n.h * (pctY !== undefined ? pctY : 0.5) }; }
+
+  // ===== CONEXIONES =====
+
+  // A → CD  (sale del centro-derecho de A, entra arriba-izq de CD)
+  drawConn({ x1: rMid(nodes.A).x, y1: rMid(nodes.A).y,
+             x2: lMid(nodes.CD, 0.35).x, y2: lMid(nodes.CD, 0.35).y,
+             color: '#C9A200', arrowId: 'arr-yellow', strokeW: 2.5,
+             pct: parseFloat(flow.d.pctNacional.toFixed(1)),
+             tooltipText: `Nacional → CD: ${fmt(flow.nacional)} ${unitLabel}` });
+
+  // B → CD  (sale del centro-derecho de B, entra abajo-izq de CD)
+  drawConn({ x1: rMid(nodes.B).x, y1: rMid(nodes.B).y,
+             x2: lMid(nodes.CD, 0.65).x, y2: lMid(nodes.CD, 0.65).y,
+             color: '#C9A200', arrowId: 'arr-yellow', strokeW: 2.5,
+             pct: parseFloat(flow.d.pctImportado.toFixed(1)),
+             tooltipText: `Importación → CD: ${fmt(flow.importado)} ${unitLabel}` });
+
+  // CD → F  (sale arriba-der de CD, entra izq de F)
+  drawConn({ x1: rMid(nodes.CD, 0.25).x, y1: rMid(nodes.CD, 0.25).y,
+             x2: lMid(nodes.F).x, y2: lMid(nodes.F).y,
+             color: '#2D6A4F', arrowId: 'arr-green', strokeW: 2,
+             pct: parseFloat(flow.d.pctEnvasado.toFixed(1)),
+             tooltipText: `CD → Envasado F: ${fmt(flow.envasado)} ${unitLabel}` });
+
+  // CD → D  (sale mid-der de CD, entra izq de D)
+  drawConn({ x1: rMid(nodes.CD, 0.5).x, y1: rMid(nodes.CD, 0.5).y,
+             x2: lMid(nodes.D).x, y2: lMid(nodes.D).y,
+             color: '#2D6A4F', arrowId: 'arr-green', strokeW: 2,
+             pct: parseFloat(flow.d.pctMezclaEnvasado.toFixed(1)),
+             tooltipText: `CD → Mezcla+Env D: ${fmt(flow.mezclaEnvasado)} ${unitLabel}` });
+
+  // CD → G1 (Paletizado Directo) — curva por DEBAJO del nodo D para no cruzarlo
+  {
+    const x1  = rMid(nodes.CD, 0.82).x;
+    const y1  = rMid(nodes.CD, 0.82).y;
+    const x2  = lMid(nodes.G1).x;
+    const y2  = lMid(nodes.G1).y;
+    // Punto de control bajo: por debajo del fondo de D + margen
+    const yBelow = nodes.D.y + nodes.D.h + 18;
+    const cp1x = x1 + (x2 - x1) * 0.35;
+    const cp2x = x1 + (x2 - x1) * 0.65;
+    const g = svgEl('g');
+    g.setAttribute('class', 'sankey-link');
+    const path = svgEl('path');
+    path.setAttribute('d', `M ${x1} ${y1} C ${cp1x} ${yBelow} ${cp2x} ${yBelow} ${x2} ${y2}`);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#3D8A6A');
+    path.setAttribute('stroke-width', '1.8');
+    path.setAttribute('opacity', '0.85');
+    path.setAttribute('marker-end', 'url(#arr-green2)');
+    g.appendChild(path);
+    // Badge en el punto más bajo de la curva (≈ t=0.5)
+    const t = 0.5;
+    const bx = Math.pow(1-t,3)*x1 + 3*Math.pow(1-t,2)*t*cp1x + 3*(1-t)*t*t*cp2x + Math.pow(t,3)*x2;
+    const by = Math.pow(1-t,3)*y1 + 3*Math.pow(1-t,2)*t*yBelow + 3*(1-t)*t*t*yBelow + Math.pow(t,3)*y2;
+    drawPctBadge(svg, bx, by + 12, parseFloat((flow.g1/flow.total*100).toFixed(1)) + '%');
+    g.addEventListener('mouseenter', e => showTooltip(e, `CD → Paletizado Directo: ${fmt(flow.g1)} ${unitLabel}`));
+    g.addEventListener('mousemove', moveTooltip);
+    g.addEventListener('mouseleave', hideTooltip);
+    svg.appendChild(g);
+  }
+
+  // CD → C  (directo, línea punteada — pasa por DEBAJO de todos los nodos)
+  // Baja desde el fondo de CD, recorre por bajo del área de nodos, sube a C
+  {
+    const x1 = nodes.CD.x + nW / 2;
+    const y1 = nodes.CD.y + nodes.CD.h;         // fondo del nodo CD
+    const x2 = nodes.C.x;
+    const y2 = nodes.C.y + nHC * 0.92;          // entrada baja de C
+    const yBajo = H - 28;                        // carril por debajo de todos los nodos
+    const g = svgEl('g');
+    g.setAttribute('class', 'sankey-link');
+    // Ruta: baja desde CD al carril inferior, avanza horizontal, sube a C
+    const d = [
+      `M ${x1} ${y1}`,
+      `C ${x1} ${yBajo} ${x1} ${yBajo} ${x1 + 30} ${yBajo}`,
+      `L ${x2 - 30} ${yBajo}`,
+      `C ${x2} ${yBajo} ${x2} ${yBajo} ${x2} ${y2}`
+    ].join(' ');
+    const path = svgEl('path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#5B9279');
+    path.setAttribute('stroke-width', '1.5');
+    path.setAttribute('stroke-dasharray', '6,4');
+    path.setAttribute('opacity', '0.85');
+    path.setAttribute('marker-end', 'url(#arr-dashed)');
+    g.appendChild(path);
+    // Badge en el tramo horizontal inferior (punto medio)
+    const badgeX = (x1 + 30 + x2 - 30) / 2;
+    drawPctBadge(svg, badgeX, yBajo - 10, parseFloat((flow.directo/flow.total*100).toFixed(1)) + '%');
+    g.addEventListener('mouseenter', e => showTooltip(e, `Directo → Almacenamiento: ${fmt(flow.directo)} ${unitLabel}`));
+    g.addEventListener('mousemove', moveTooltip);
+    g.addEventListener('mouseleave', hideTooltip);
+    svg.appendChild(g);
+  }
+
+  // F → G2
+  drawConn({ x1: rMid(nodes.F).x, y1: rMid(nodes.F).y,
+             x2: lMid(nodes.G2).x, y2: lMid(nodes.G2).y,
+             color: '#2D6A4F', arrowId: 'arr-green', strokeW: 2,
+             tooltipText: `Envasado F → Paletizado G2: ${fmt(flow.g2)} ${unitLabel}` });
+
+  // D → G3
+  drawConn({ x1: rMid(nodes.D).x, y1: rMid(nodes.D).y,
+             x2: lMid(nodes.G3).x, y2: lMid(nodes.G3).y,
+             color: '#2D6A4F', arrowId: 'arr-green', strokeW: 2,
+             tooltipText: `Mezcla+Env D → Paletizado G3: ${fmt(flow.g3)} ${unitLabel}` });
+
+  // G2 → C
+  drawConn({ x1: rMid(nodes.G2).x, y1: rMid(nodes.G2).y,
+             x2: lMid(nodes.C, 0.18).x, y2: lMid(nodes.C, 0.18).y,
+             color: '#3D8A6A', arrowId: 'arr-green2', strokeW: 2,
+             pct: parseFloat((flow.g2/flow.almacenamiento*100).toFixed(1)),
+             tooltipText: `Paletizado G2 → Almacenamiento: ${fmt(flow.g2)} ${unitLabel}` });
+
+  // G3 → C
+  drawConn({ x1: rMid(nodes.G3).x, y1: rMid(nodes.G3).y,
+             x2: lMid(nodes.C, 0.40).x, y2: lMid(nodes.C, 0.40).y,
+             color: '#3D8A6A', arrowId: 'arr-green2', strokeW: 2,
+             pct: parseFloat((flow.g3/flow.almacenamiento*100).toFixed(1)),
+             tooltipText: `Paletizado G3 → Almacenamiento: ${fmt(flow.g3)} ${unitLabel}` });
+
+  // G1 → C
+  drawConn({ x1: rMid(nodes.G1).x, y1: rMid(nodes.G1).y,
+             x2: lMid(nodes.C, 0.65).x, y2: lMid(nodes.C, 0.65).y,
+             color: '#3D8A6A', arrowId: 'arr-green2', strokeW: 2,
+             pct: parseFloat((flow.g1/flow.almacenamiento*100).toFixed(1)),
+             tooltipText: `Paletizado G1 → Almacenamiento: ${fmt(flow.g1)} ${unitLabel}` });
+
+  // C → H
+  drawConn({ x1: rMid(nodes.C).x, y1: rMid(nodes.C).y,
+             x2: lMid(nodes.H).x, y2: lMid(nodes.H).y,
+             color: '#C04040', arrowId: 'arr-red', strokeW: 3,
+             pct: 100,
+             tooltipText: `Almacenamiento → Despacho: ${fmt(flow.despacho)} ${unitLabel}` });
+
+  // ---- ETIQUETAS DE COLUMNA ----
+  const laneInfo = [
+    { x: colX[0] + nW/2, label: 'ENTRADA' },
+    { x: colX[1] + nW/2, label: 'RECEPCIÓN CD' },
+    { x: colX[2] + nW/2, label: 'PROCESO' },
+    { x: colX[3] + nW/2, label: 'PALETIZADO' },
+    { x: colX[4] + nW/2, label: 'ALMACENAMIENTO' },
+    { x: colX[5] + nW/2, label: 'SALIDA' },
+  ];
+  laneInfo.forEach(({ x, label }) => {
+    const t = svgEl('text');
+    t.setAttribute('x', x);
+    t.setAttribute('y', 20);
+    t.setAttribute('class', 'lane-label-text');
+    t.setAttribute('text-anchor', 'middle');
+    t.textContent = label;
+    svg.appendChild(t);
+    const ln = svgEl('line');
+    ln.setAttribute('x1', x - 55); ln.setAttribute('x2', x + 55);
+    ln.setAttribute('y1', 26);     ln.setAttribute('y2', 26);
+    ln.setAttribute('stroke', '#DDDDDD'); ln.setAttribute('stroke-width', '1');
+    svg.appendChild(ln);
+  });
+
+  // ---- DIBUJAR NODOS ----
+  ['A','B','CD','F','D','G2','G3','G1','C','H'].forEach(id => {
+    drawNode(svg, nodes[id], flow, unitLabel, fmt);
+  });
+}
+
+function drawNode(svg, n, flow, unitLabel, fmt) {
+  const color = NODE_COLORS[n.id] || '#888888';
+  const textColor = NODE_TEXT_COLORS[n.id] || '#FFFFFF';
+  const minH = n.h; // altura ya definida en el layout
+
+  const g = svgEl('g');
+  g.setAttribute('class','sankey-node');
+  g.setAttribute('data-id', n.id);
+  g.style.cursor = 'pointer';
+
+  // Sombra
+  const shadow = svgEl('rect');
+  shadow.setAttribute('x', n.x + 3); shadow.setAttribute('y', n.y + 3);
+  shadow.setAttribute('width', n.w); shadow.setAttribute('height', minH);
+  shadow.setAttribute('rx', 8); shadow.setAttribute('fill', 'rgba(0,0,0,0.10)');
+  g.appendChild(shadow);
+
+  // Rect principal
+  const rect = svgEl('rect');
+  rect.setAttribute('x', n.x); rect.setAttribute('y', n.y);
+  rect.setAttribute('width', n.w); rect.setAttribute('height', minH);
+  rect.setAttribute('rx', 8);
+  rect.setAttribute('fill', color);
+  rect.setAttribute('stroke', '#FFFFFF');
+  rect.setAttribute('stroke-width', '2');
+  g.appendChild(rect);
+
+  // Línea decorativa izquierda
+  if (['F','D','G1','G2','G3','C'].includes(n.id)) {
+    const deco = svgEl('rect');
+    deco.setAttribute('x', n.x); deco.setAttribute('y', n.y);
+    deco.setAttribute('width', 4); deco.setAttribute('height', minH);
+    deco.setAttribute('rx', 8);
+    deco.setAttribute('fill', 'rgba(255,255,255,0.3)');
+    g.appendChild(deco);
+  }
+
+  // Texto — label
+  const txt = svgEl('text');
+  txt.setAttribute('x', n.x + n.w/2);
+  txt.setAttribute('y', n.y + minH/2 - 8);
+  txt.setAttribute('text-anchor','middle');
+  txt.setAttribute('dominant-baseline','middle');
+  txt.setAttribute('class','node-label');
+  txt.setAttribute('fill', textColor);
+  txt.setAttribute('font-size', '11');
+  txt.textContent = n.label;
+  g.appendChild(txt);
+
+  // Texto — valor
+  const val = svgEl('text');
+  val.setAttribute('x', n.x + n.w/2);
+  val.setAttribute('y', n.y + minH/2 + 10);
+  val.setAttribute('text-anchor','middle');
+  val.setAttribute('dominant-baseline','middle');
+  val.setAttribute('class','node-value');
+  val.setAttribute('fill', textColor === '#FFFFFF' ? 'rgba(255,255,255,0.75)' : '#888888');
+  val.setAttribute('font-size', '10');
+  val.textContent = fmt(n.val) + ' ' + unitLabel;
+  g.appendChild(val);
+
+  // Evento click para panel
+  g.addEventListener('click', () => openPanel(n.id, flow));
+  g.addEventListener('mouseenter', (e) => showTooltip(e, `${n.label}: ${fmt(n.val)} ${unitLabel}`));
+  g.addEventListener('mousemove', moveTooltip);
+  g.addEventListener('mouseleave', hideTooltip);
+
+  svg.appendChild(g);
+}
+
+// ---------------------------------------------------------------
+// PANEL LATERAL
+// ---------------------------------------------------------------
+function openPanel(nodeId, flow) {
+  const panel = document.getElementById('side-panel');
+  const overlay = document.getElementById('overlay');
+  const title = document.getElementById('panel-title');
+  const body = document.getElementById('panel-body');
+  const d = flow.d;
+  const unitLabel = flow.unitLabel;
+  const fmt = v => v.toLocaleString('es-CL', { maximumFractionDigits: 1 });
+
+  let html = '';
+  const nodeNames = {
+    A: 'Nacional', B: 'Importación', CD: 'Centro de Distribución',
+    C: 'Almacenamiento C', H: 'Despacho H', F: 'Envasado F',
+    D: 'Mezcla y Envasado D', G1: 'Paletizado Directo',
+    G2: 'Paletizado Envasado', G3: 'Paletizado Mezcla'
+  };
+  title.textContent = nodeNames[nodeId] || nodeId;
+
+  if (nodeId === 'A' || nodeId === 'B') {
+    const val = nodeId === 'A' ? flow.nacional : flow.importado;
+    html += statBlock(fmt(val), unitLabel, 'Total');
+    html += '<hr class="panel-divider">';
+    html += sectionTitle('Tipo');
+    html += breakdownRows([
+      { label: 'Materia Prima (MP)', color: '#F5C800', val: val * d.pctMP / 100, pct: d.pctMP },
+      { label: 'Producto Term. (PT)', color: '#2D6A4F', val: val * d.pctPT / 100, pct: d.pctPT }
+    ], unitLabel, fmt);
+    html += '<hr class="panel-divider">';
+    html += sectionTitle('Clasificación Suspel');
+    html += breakdownRows([
+      { label: 'Comburentes',  color: '#E05C5C', val: val * d.pctComburentes / 100,  pct: d.pctComburentes },
+      { label: 'Corrosivos',   color: '#F5A623', val: val * d.pctCorrosivos / 100,   pct: d.pctCorrosivos },
+      { label: 'Misceláneos',  color: '#7B68EE', val: val * d.pctMiscelaneos / 100,  pct: d.pctMiscelaneos },
+      { label: 'No Suspel',    color: '#888888', val: val * d.pctNoSuspel / 100,     pct: d.pctNoSuspel }
+    ], unitLabel, fmt);
+    html += '<hr class="panel-divider">';
+    html += sectionTitle('Formato de Envase');
+    const fmtRows = Object.entries(d.pctFormato).map(([k, pct]) => ({
+      label: k, color: '#2D6A4F', val: val * pct / 100, pct
+    }));
+    html += breakdownRows(fmtRows, unitLabel, fmt);
+  }
+  else if (nodeId === 'C') {
+    html += statBlock(fmt(flow.almacenamiento), unitLabel, 'Total en Almacenamiento');
+    if (flow.posiciones !== null) {
+      html += statBlock(fmt(flow.posiciones), 'posiciones', 'Capacidad requerida (×20 días)');
+    }
+    html += '<hr class="panel-divider">';
+    html += sectionTitle('Por origen');
+    html += breakdownRows([
+      { label: 'Paletizado Directo',   color: '#2D6A4F', val: flow.g1,      pct: parseFloat((flow.g1/flow.almacenamiento*100).toFixed(1)) },
+      { label: 'Directo a Almacén',    color: '#5B9279', val: flow.directo,  pct: parseFloat((flow.directo/flow.almacenamiento*100).toFixed(1)) },
+      { label: 'Paletizado Envasado',  color: '#45A376', val: flow.g2,      pct: parseFloat((flow.g2/flow.almacenamiento*100).toFixed(1)) },
+      { label: 'Paletizado Mezcla',    color: '#3B8A61', val: flow.g3,      pct: parseFloat((flow.g3/flow.almacenamiento*100).toFixed(1)) }
+    ], unitLabel, fmt);
+    if (flow.unit === 'pal') {
+      html += '<hr class="panel-divider">';
+      html += `<div class="panel-stat"><div class="stat-label">Días inventario considerados</div><div class="stat-value">20<span class="stat-unit">días</span></div></div>`;
+    }
+  }
+  else if (nodeId === 'H') {
+    html += statBlock(fmt(flow.despacho), unitLabel, 'Total Despacho');
+    html += '<hr class="panel-divider">';
+    html += sectionTitle('Tipo');
+    html += breakdownRows([
+      { label: 'Materia Prima (MP)',  color: '#F5C800', val: flow.despacho * d.pctSalMP / 100,  pct: d.pctSalMP },
+      { label: 'Producto Term. (PT)', color: '#2D6A4F', val: flow.despacho * d.pctSalPT / 100,  pct: d.pctSalPT }
+    ], unitLabel, fmt);
+    html += '<hr class="panel-divider">';
+    html += sectionTitle('Clasificación Suspel');
+    html += breakdownRows([
+      { label: 'Comburentes', color: '#E05C5C', val: flow.despacho * d.pctSalComburentes / 100, pct: d.pctSalComburentes },
+      { label: 'Corrosivos',  color: '#F5A623', val: flow.despacho * d.pctSalCorrosivos / 100,  pct: d.pctSalCorrosivos },
+      { label: 'Misceláneos', color: '#7B68EE', val: flow.despacho * d.pctSalMiscelaneos / 100, pct: d.pctSalMiscelaneos },
+      { label: 'No Suspel',   color: '#888888', val: flow.despacho * d.pctSalNoSuspel / 100,    pct: d.pctSalNoSuspel }
+    ], unitLabel, fmt);
+    html += '<hr class="panel-divider">';
+    html += sectionTitle('Formato de Envase');
+    const fmtRows = Object.entries(d.pctSalFormato).map(([k, pct]) => ({
+      label: k, color: '#E05C5C', val: flow.despacho * pct / 100, pct
+    }));
+    html += breakdownRows(fmtRows, unitLabel, fmt);
+  }
+  else if (nodeId === 'CD') {
+    html += statBlock(fmt(flow.total), unitLabel, 'Total recepcionado');
+    html += '<hr class="panel-divider">';
+    html += sectionTitle('Distribución hacia procesos');
+    html += breakdownRows([
+      { label: 'Envasado (F)',         color: '#2D6A4F', val: flow.envasado,        pct: flow.d.pctEnvasado },
+      { label: 'Mezcla y Env (D)',     color: '#3D8A6A', val: flow.mezclaEnvasado,   pct: flow.d.pctMezclaEnvasado },
+      { label: 'Paletizado Directo',    color: '#5B9279', val: flow.g1,               pct: parseFloat((flow.g1/flow.total*100).toFixed(1)) },
+      { label: 'Directo a Almacén',    color: '#6AAA88', val: flow.directo,           pct: parseFloat((flow.directo/flow.total*100).toFixed(1)) }
+    ], unitLabel, fmt);
+  }
+  else if (['G1','G2','G3','F','D'].includes(nodeId)) {
+    const nodeVals = { G1: flow.g1, G2: flow.g2, G3: flow.g3, F: flow.envasado, D: flow.mezclaEnvasado };
+    const val = nodeVals[nodeId];
+    const pctOfTotal = (val / flow.total * 100).toFixed(1);
+    html += statBlock(fmt(val), unitLabel, 'Total procesado');
+    html += `<div class="panel-stat"><div class="stat-label">% del total de ingresos</div><div class="stat-value">${pctOfTotal}<span class="stat-unit">%</span></div></div>`;
+    if (nodeId === 'F') {
+      html += '<hr class="panel-divider">';
+      html += `<div style="font-size:12px;color:#888;line-height:1.6;">Recibe producto para envasar.<br>Salida → Paletizado Envasado (100%)</div>`;
+    } else if (nodeId === 'D') {
+      html += '<hr class="panel-divider">';
+      html += `<div style="font-size:12px;color:#888;line-height:1.6;">Mezcla y envasado de productos.<br>Salida → Paletizado Mezcla (100%)</div>`;
+    } else if (nodeId === 'G1') {
+      html += '<hr class="panel-divider">';
+      html += `<div style="font-size:12px;color:#888;line-height:1.6;">Paletizado directo de PT en saco.<br>Calculado como:<br>PaletizadoDirecto × %PT × %Saco</div>`;
+    }
+  }
+
+  body.innerHTML = html;
+  panel.classList.add('open');
+  overlay.classList.add('active');
+}
+
+function closePanel() {
+  document.getElementById('side-panel').classList.remove('open');
+  document.getElementById('overlay').classList.remove('active');
+}
+
+// Helpers HTML para panel
+function statBlock(val, unit, label) {
+  return `<div class="panel-stat"><div class="stat-label">${label}</div><div class="stat-value">${val}<span class="stat-unit">${unit}</span></div></div>`;
+}
+function sectionTitle(t) {
+  return `<div class="panel-section-title">${t}</div>`;
+}
+function breakdownRows(rows, unitLabel, fmt) {
+  return rows.map(r => `
+    <div class="breakdown-row">
+      <div class="breakdown-label">
+        <span class="breakdown-dot" style="background:${r.color}"></span>
+        ${r.label}
+      </div>
+      <div class="breakdown-values">
+        <span class="breakdown-val">${fmt(r.val)}</span>
+        <span class="breakdown-pct">${parseFloat(r.pct).toFixed(1)}%</span>
+      </div>
+    </div>
+    <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, parseFloat(r.pct)).toFixed(1)}%;background:${r.color}"></div></div>
+  `).join('');
+}
+
+// ---------------------------------------------------------------
+// TOOLTIP
+// ---------------------------------------------------------------
+function showTooltip(e, text) {
+  if (!text) return;
+  const t = document.getElementById('sankey-tooltip');
+  t.textContent = text;
+  t.style.display = 'block';
+  moveTooltip(e);
+}
+function moveTooltip(e) {
+  const t = document.getElementById('sankey-tooltip');
+  t.style.left = (e.clientX + 14) + 'px';
+  t.style.top  = (e.clientY - 28) + 'px';
+}
+function hideTooltip() {
+  document.getElementById('sankey-tooltip').style.display = 'none';
+}
+
+// ---------------------------------------------------------------
+// BADGE PORCENTAJE SVG
+// ---------------------------------------------------------------
+function drawPctBadge(svg, cx, cy, text) {
+  const g = svgEl('g');
+  g.setAttribute('class','pct-badge');
+  g.setAttribute('pointer-events','none');
+
+  const tw = text.length * 6 + 8;
+  const th = 16;
+
+  const r = svgEl('rect');
+  r.setAttribute('x', cx - tw/2); r.setAttribute('y', cy - th/2);
+  r.setAttribute('width', tw); r.setAttribute('height', th);
+  r.setAttribute('rx', 4);
+  g.appendChild(r);
+
+  const t = svgEl('text');
+  t.setAttribute('x', cx); t.setAttribute('y', cy);
+  t.setAttribute('text-anchor','middle');
+  t.setAttribute('dominant-baseline','middle');
+  t.textContent = text;
+  g.appendChild(t);
+
+  svg.appendChild(g);
+}
+
+// ---------------------------------------------------------------
+// UTILIDADES SVG
+// ---------------------------------------------------------------
+function svgEl(tag) {
+  return document.createElementNS('http://www.w3.org/2000/svg', tag);
+}
+
+// ---------------------------------------------------------------
+// LOADING BAR
+// ---------------------------------------------------------------
+function showLoading() {
+  const lb = document.getElementById('loading-bar');
+  lb.style.width = '60%';
+}
+function hideLoading() {
+  const lb = document.getElementById('loading-bar');
+  lb.style.width = '100%';
+  setTimeout(() => { lb.style.width = '0%'; }, 400);
+}
+
+// ---------------------------------------------------------------
+// RESPONSIVE: redibujar en resize
+// ---------------------------------------------------------------
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const flow = computeFlow();
+    renderSankey(flow);
+  }, 120);
+});
+
+// ---------------------------------------------------------------
+// INICIALIZACIÓN
+// ---------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', () => {
+  updateAll();
+});
+</script>
+</body>
+</html>
