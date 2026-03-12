@@ -773,9 +773,10 @@ function computeFlow() {
   // Almacenamiento C recibe todo
   const almacenamiento = g1 + directo + g2 + g3;
 
-  // H: Despacho = todo lo de C
-  const despacho = almacenamiento;
+  // H: Despacho = valor real de salidas desde el Excel (filas 18/19)
+  // Diego: totalSalidas viene de la tabla de Salidas del Excel, no del flujo de ingresos
   const totalSalidas = d.totalSalidas * factor;
+  const despacho = totalSalidas;
 
   // Posiciones (para Pallets: días de inventario)
   const posiciones = unit === 'pal' ? almacenamiento * 20 : null;
@@ -1316,6 +1317,8 @@ function sectionTitle(t) {
   return `<div class="panel-section-title">${t}</div>`;
 }
 function breakdownRows(rows, unitLabel, fmt) {
+  // Ordenar de mayor a menor % — aplica a todas las barras del panel lateral
+  rows = [...rows].sort((a, b) => parseFloat(b.pct) - parseFloat(a.pct));
   return rows.map(r => `
     <div class="breakdown-row">
       <div class="breakdown-label">
